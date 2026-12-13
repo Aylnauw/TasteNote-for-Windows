@@ -12,6 +12,7 @@ pub struct McpInfo {
 
 /// node를 찾는다: Homebrew(Apple Silicon), /usr/local 순서로 보고, 없으면 로그인 셸의 `command -v node` 결과가
 /// 실제 파일일 때 그것을 쓴다.
+#[cfg(any(not(windows), test))]
 pub(crate) fn find_node(exists: impl Fn(&Path) -> bool, shell: impl FnOnce() -> Option<String>) -> Option<String> {
     for fixed in ["/opt/homebrew/bin/node", "/usr/local/bin/node"] {
         if exists(Path::new(fixed)) {
@@ -32,6 +33,7 @@ pub(crate) fn find_server(debug: bool, resource: Option<PathBuf>, repo: PathBuf,
 }
 
 /// `/bin/zsh -lc 'command -v node'`의 출력. 로그인 설정이 멈춰도 창이 기다리지 않게 3초에서 끊는다.
+#[cfg(not(windows))]
 fn login_shell_node() -> Option<String> {
     use std::process::{Command, Stdio};
     use std::time::{Duration, Instant};
@@ -75,7 +77,7 @@ pub async fn mcp_info(app: tauri::AppHandle) -> McpInfo {
     let resource = app.path().resource_dir().ok().map(|d| d.join("mcp/tastenote-mcp.js"));
     tauri::async_runtime::spawn_blocking(move || McpInfo {
         server: find_server(cfg!(debug_assertions), resource, repo_server(), is_file).map(|p| p.to_string_lossy().into_owned()),
-        node: find_node(is_file, login_shell_node),
+        node: platform_node(),
     })
     .await
     .unwrap_or(McpInfo { server: None, node: None })
@@ -158,4 +160,14 @@ mod tests {
         assert_eq!(find_server(true, Some(RES.into()), REPO.into(), only(&[])), None);
         assert_eq!(find_server(false, None, REPO.into(), only(&[])), None);
     }
+}
+
+#[cfg(not(windows))]
+fn platform_node() -> Option<String> { find_node(is_file, login_shell_node) }
+
+#[cfg(windows)]
+fn platform_node() -> Option<String> {
+    std::env::var_os("PATH").into_iter().flat_map(|p| std::env::split_paths(&p).collect::<Vec<_>>())
+        .map(|p| p.join("node.exe")).find(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned())
 }

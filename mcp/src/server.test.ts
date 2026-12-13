@@ -93,7 +93,7 @@ describe("bundled server", () => {
   it("get_reference image:true errors when the thumbnail escapes the root", async () => {
     const thumb = join(root, "A", ".thumbs", "loop.mp4.png");
     await fs.rm(thumb);
-    await fs.symlink("/etc/hosts", thumb);
+    await fs.symlink(process.platform === "win32" ? tmpdir() : "/etc/hosts", thumb, process.platform === "win32" ? "junction" : "file");
     const r = await call("get_reference", { board: "A", file: "loop.mp4", image: true });
     expect(r.isError).toBe(true);
     expect(r.content[0].text).toMatch(/밖/);

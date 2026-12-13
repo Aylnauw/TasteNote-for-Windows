@@ -1,3 +1,4 @@
+import { shortcut } from "../platform";
 import { chromePadding } from "./chromePadding";
 import { type MutableRefObject, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Background, BackgroundVariant, type Connection, ConnectionMode, type FinalConnectionState, type Edge, ReactFlow, SelectionMode, useEdgesState, useNodesState, useReactFlow, type XYPosition } from "@xyflow/react";
@@ -711,9 +712,9 @@ export function Board({ board, boards, onOpenBoard, onRenameBoard, onDeleteBoard
   const moreItems = useMemo<MenuItem[]>(() => [
     ...(oneFrame ? [{ label: "Rename frame", hint: "↵", onSelect: () => window.dispatchEvent(new CustomEvent(RENAME_FRAME, { detail: oneFrame })) }] : []),
     ...(oneText ? [{ label: "Edit text", hint: "↵", onSelect: () => window.dispatchEvent(new CustomEvent(EDIT_TEXT, { detail: oneText })) }] : []),
-    ...(canDup ? [{ label: "Duplicate", hint: "⌘D", onSelect: duplicate }] : []),
-    { label: "Frame selection", hint: "⌥⌘G", onSelect: frameSelection },
-    { label: "Zoom to selection", hint: "⇧2", onSelect: zoomToSelection },
+    ...(canDup ? [{ label: "Duplicate", hint: shortcut("⌘D"), onSelect: duplicate }] : []),
+    { label: "Frame selection", hint: shortcut("⌥⌘G"), onSelect: frameSelection },
+    { label: "Zoom to selection", hint: shortcut("⇧2"), onSelect: zoomToSelection },
     { label: "Copy as Markdown", onSelect: () => void copyText(boardMarkdown(board.name, latest.current.nodes.filter((n) => n.selected), latest.current.edges)) },
     "sep",
     { label: "Delete", danger: true, hint: "⌫", onSelect: deleteSelection },
@@ -1260,7 +1261,7 @@ export function Board({ board, boards, onOpenBoard, onRenameBoard, onDeleteBoard
           />
           {notice && <p className="canvas-notice" role="alert">{notice}</p>}
           {/* A new board says how to start; it goes away with the first item. */}
-          {!notice && nodes.length === 0 && <p className="canvas-notice canvas-hint">Drop videos, images or links here, or paste with ⌘V.</p>}
+          {!notice && nodes.length === 0 && <p className="canvas-notice canvas-hint">Drop videos, images or links here, or paste with {shortcut("⌘V")}.</p>}
           {!notice && ingest.notice && (
             <p className="ingest-notice" role="alert" onPointerEnter={() => ingest.hover(true)} onPointerLeave={() => ingest.hover(false)}>
               {ingest.notice}
@@ -1270,7 +1271,7 @@ export function Board({ board, boards, onOpenBoard, onRenameBoard, onDeleteBoard
             <p className="ingest-notice toast" role="status" key={deleted.at}>
               <span>Deleted {deleted.n === 1 ? "1 item" : `${deleted.n} items`}</span>
               <button type="button" onClick={() => { setDeleted(null); stepHistory("undo"); }}>Undo</button>
-              <kbd>⌘Z</kbd>
+              <kbd>{shortcut("⌘Z")}</kbd>
             </p>
           )}
           <FrameDraft from={draft?.from ?? null} to={draft?.to ?? null} />

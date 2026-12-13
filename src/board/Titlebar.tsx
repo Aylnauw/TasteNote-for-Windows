@@ -65,7 +65,7 @@ export function Titlebar({ boardName, boards, notSaved = false, leftOpen, rightO
     { label: "Copy as Markdown", onSelect: () => void copy(boardMarkdown(), "Copied as Markdown") },
     { label: "Copy folder path", disabled: !folder, onSelect: () => folder && void copy(folder, "Path copied") },
     "sep",
-    { label: "Show in Finder", disabled: !folder, onSelect: () => folder && void revealItemInDir(folder).catch(() => setFlash("Couldn't open Finder")) },
+    { label: "Show in file manager", disabled: !folder, onSelect: () => folder && void revealItemInDir(folder).catch(() => setFlash("Couldn't open folder")) },
   ];
   const boardItems: MenuItem[] = [
     ...boards.map((b): MenuItem => ({ label: b.name, checked: b.id === boardName, onSelect: () => { if (b.id !== boardName) onOpenBoard(b.id); } })),

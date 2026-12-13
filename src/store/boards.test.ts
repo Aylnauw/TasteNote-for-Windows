@@ -165,6 +165,14 @@ describe("renameOpenBoard", () => {
 });
 
 describe("startup", () => {
+  it("opens an empty board when optional demo assets are missing", async () => {
+    const fs = memoryFs();
+    fs.copyUrl = async () => { throw new Error("missing demo asset"); };
+    const r = await startup(fs);
+    expect(r.open).toBe("Untitled");
+    expect(await fs.readText("Untitled/board.json")).not.toBeNull();
+    expect((await fs.readState()).seeded).toBe(true);
+  });
   it("seeds the demo on first run and opens it", async () => {
     const fs = memoryFs();
     const r = await startup(fs);

@@ -4,8 +4,10 @@ use crate::store::{resolve_target, root_path};
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "macos")]
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(target_os = "macos")]
 use std::time::{Duration, Instant};
 
 #[derive(Serialize, Debug)]
@@ -34,7 +36,7 @@ pub(crate) fn exists(p: &Path) -> bool {
 /// `name.ext`도 `name.ext.md`도 없는 이름. 겹치면 `name 2.ext`, `name 3.ext`.
 /// 앞 점은 떼고(숨김 파일이 되지 않게), 경로 조각이 들어 있으면 거절한다.
 pub fn unique_name(dir: &Path, wanted: &str) -> Result<String, String> {
-    if wanted.contains('/') || wanted.contains('\0') || wanted == ".." {
+    if wanted.contains(['/', '\\', '\0']) || wanted == ".." {
         return Err(format!("bad file name: {wanted:?}"));
     }
     let wanted = wanted.trim_start_matches('.');
@@ -87,7 +89,18 @@ pub(crate) fn rename_excl(from: &Path, to: &Path) -> std::io::Result<()> {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+pub(crate) fn rename_excl(from: &Path, to: &Path) -> std::io::Result<()> {
+    // MoveFileExW without REPLACE_EXISTING: works for both files and board directories.
+    use std::os::windows::ffi::OsStrExt;
+    use windows::{core::PCWSTR, Win32::Storage::FileSystem::{MoveFileExW, MOVE_FILE_FLAGS}};
+    let wide = |p: &Path| p.as_os_str().encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+    let (from, to) = (wide(from), wide(to));
+    unsafe { MoveFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), MOVE_FILE_FLAGS(0)) }
+        .map_err(|_| std::io::Error::last_os_error())
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 pub(crate) fn rename_excl(from: &Path, to: &Path) -> std::io::Result<()> {
     fs::hard_link(from, to)?;
     fs::remove_file(from)
@@ -133,10 +146,12 @@ pub fn needs_thumb(file: &str) -> bool {
     }
 }
 
+#[cfg(target_os = "macos")]
 const QL_LIMIT: Duration = Duration::from_secs(10);
 
 /// `qlmanage -t -s <size>`로 `src`의 미리보기를 `dest`(png)에 만든다. 10초 안에 끝나지 않거나 실패하면 `false`.
 /// 만드는 동안 쓰는 임시 폴더는 `dest`와 같은 폴더에 두고 끝나면 지운다.
+#[cfg(target_os = "macos")]
 pub(crate) fn ql_png(src: &Path, size: u32, dest: &Path) -> bool {
     let (Some(dir), Some(src_name)) = (dest.parent(), src.file_name()) else {
         return false;
@@ -222,21 +237,7 @@ pub fn import_bytes_in(root: &Path, board: &str, name: &str, bytes: &[u8]) -> Re
 
 /// 로컬 시각 `YYYY-MM-DD HHmmss`.
 fn local_stamp() -> String {
-    // SAFETY: time(null)과 localtime_r은 자기 스택의 tm에만 쓴다.
-    unsafe {
-        let t = libc::time(std::ptr::null_mut());
-        let mut tm: libc::tm = std::mem::zeroed();
-        libc::localtime_r(&t, &mut tm);
-        format!(
-            "{:04}-{:02}-{:02} {:02}{:02}{:02}",
-            tm.tm_year + 1900,
-            tm.tm_mon + 1,
-            tm.tm_mday,
-            tm.tm_hour,
-            tm.tm_min,
-            tm.tm_sec
-        )
-    }
+    chrono::Local::now().format("%Y-%m-%d %H%M%S").to_string()
 }
 
 pub fn pasted_name() -> String {
@@ -342,13 +343,13 @@ mod tests {
         let root = temp_root("twice");
         fs::create_dir_all(root.join("B")).unwrap();
         let src_dir = temp_root("twice-src");
-        let src = src_dir.join("클립 :🙂.mov");
+        let src = src_dir.join("클립 🙂.mov");
         fs::write(&src, b"first").unwrap();
         let a = import_file_in(&root, "B", &src).unwrap();
         fs::write(&src, b"second").unwrap();
         let b = import_file_in(&root, "B", &src).unwrap();
-        assert_eq!(a.file, "클립 :🙂.mov");
-        assert_eq!(b.file, "클립 :🙂 2.mov");
+        assert_eq!(a.file, "클립 🙂.mov");
+        assert_eq!(b.file, "클립 🙂 2.mov");
         assert_eq!(a.size, 5);
         assert_eq!(fs::read(root.join("B").join(&a.file)).unwrap(), b"first");
         assert_eq!(fs::read(root.join("B").join(&b.file)).unwrap(), b"second");
@@ -452,3 +453,11 @@ mod tests {
         assert!(!needs_thumb("a.png") && !needs_thumb("noext"));
     }
 }
+
+#[cfg(windows)]
+pub(crate) fn ql_png(src: &Path, size: u32, dest: &Path) -> bool {
+    crate::windows::thumbnail(src, size, dest).is_ok()
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+pub(crate) fn ql_png(_src: &Path, _size: u32, _dest: &Path) -> bool { false }

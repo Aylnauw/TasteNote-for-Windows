@@ -1,3 +1,4 @@
+import { isWindows } from "../platform";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { TOOLS } from "../../mcp/src/tools";
@@ -106,7 +107,7 @@ export function McpDialog({ anchor, info, onClose }: Props) {
       {hint && <p className="mcp-hint">{hint}</p>}
       {lines && (
         <>
-          <CopyBlock id="mcp-cc" label="Claude Code" text={lines.claudeCode} onCopied={setSaid} />
+          <CopyBlock id="mcp-cc" label={isWindows ? "Claude Code (PowerShell)" : "Claude Code"} text={lines.claudeCode} onCopied={setSaid} />
           <CopyBlock id="mcp-desktop" label="Claude Desktop" text={lines.desktopJson} onCopied={setSaid} />
         </>
       )}

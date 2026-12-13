@@ -15,7 +15,7 @@ export const PASTE_FAILED = "Couldn't read the clipboard.";
 /** The parts of a DataTransfer (drop) or clipboardData (paste) this reads. */
 export type DataLike = { files: ArrayLike<File>; getData(type: string): string };
 
-const basename = (p: string) => p.replace(/\/+$/, "").split("/").pop() ?? p;
+const basename = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? p;
 
 /** Link, memo or nothing for a piece of text. */
 function fromText(raw: string | null): Incoming[] {

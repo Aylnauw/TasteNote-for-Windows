@@ -31,8 +31,9 @@ const readOrMark = (fs: BoardFs, rel: string): Promise<string | null> =>
 
 /** Folder-safe board name: trimmed, "/" and ":" as "-", no leading dots, at most 100 characters. */
 export function safeBoardName(raw: string): string | null {
-  const s = raw.trim().replace(/[/:]/g, "-").replace(/^\.+/, "").trim();
-  const name = [...s].slice(0, MAX_NAME).join("").trimEnd();
+  const s = raw.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").replace(/^\.+/, "").trim();
+  let name = [...s].slice(0, MAX_NAME).join("").replace(/[. ]+$/, "");
+  if (/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(name)) name = `_${name}`;
   return name === "" ? null : name;
 }
 
@@ -331,8 +332,13 @@ export async function startup(fs: BoardFs): Promise<{ boards: BoardRef[]; open: 
   let boards = await listBoards(fs);
   if (!state.seeded) {
     if (boards.length === 0) {
-      await seedDemo(fs);
-      boards = await listBoards(fs);
+      // Source archives omit the optional demo assets. They must still open on first launch.
+      try {
+        await seedDemo(fs);
+        boards = await listBoards(fs);
+      } catch (e) {
+        console.warn("Demo unavailable; opening an empty board", e);
+      }
     }
     await fs.writeState({ ...state, seeded: true });
   }

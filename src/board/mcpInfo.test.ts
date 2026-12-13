@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+// These fixtures exercise the macOS shell command; Windows quoting has separate coverage.
+vi.mock("../platform", () => ({ isWindows: false }));
 import { mcpDot, mcpHint, mcpLines, shellQuote } from "./mcpInfo";
 
 const SERVER = "/Applications/Tastenote.app/Contents/Resources/mcp/tastenote-mcp.js";

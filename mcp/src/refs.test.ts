@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeRoot } from "./fixtures.js";
 import { RefsError, getBoard, getReference, getTaste, listBoards, previewSource, rootDir, search } from "./refs.js";
@@ -44,7 +45,7 @@ describe("refs", () => {
     expect(Object.keys(sunset)).toEqual(["file", "path", "kind", "verdict", "reason", "source", "added", "note", "frame", "links", "memos", "extra"]);
     expect(sunset).toEqual({
       file: "sunset.png",
-      path: `${root}/A/sunset.png`,
+      path: join(root, "A", "sunset.png"),
       kind: "Image",
       verdict: "like",
       reason: "Soft light\nand grain",
@@ -114,7 +115,11 @@ describe("refs", () => {
   });
 
   it("skips one unreadable board with a warning instead of failing", async () => {
-    await fs.chmod(`${root}/B`, 0o000);
+    const readdir = fs.readdir.bind(fs);
+    const deny = vi.spyOn(fs, "readdir").mockImplementation(((...args: Parameters<typeof fs.readdir>) => {
+      if (String(args[0]) === join(root, "B")) return Promise.reject(new Error("EACCES"));
+      return readdir(...args);
+    }) as typeof fs.readdir);
     try {
       const boards = await listBoards();
       expect(boards.find((b) => b.name === "B")).toMatchObject({ cards: 0, warning: expect.any(String) });
@@ -127,7 +132,7 @@ describe("refs", () => {
       expect(found.warnings).toHaveLength(1);
       await expect(getTaste("B")).rejects.toThrow();
     } finally {
-      await fs.chmod(`${root}/B`, 0o755);
+      deny.mockRestore();
     }
   });
 

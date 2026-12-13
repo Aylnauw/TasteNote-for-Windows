@@ -138,6 +138,15 @@ pub fn board_name_ok(name: &str) -> Result<(), String> {
     if !one || name.starts_with('.') || name.contains(['/', '\\', '\0']) {
         return Err(format!("bad board name: {name:?}"));
     }
+    #[cfg(windows)]
+    {
+        let stem = name.split('.').next().unwrap_or("").to_uppercase();
+        if name.ends_with(['.', ' ']) || name.chars().any(|c| c < ' ' || "<>:\"|?*".contains(c))
+            || matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+            || ["COM", "LPT"].iter().any(|p| stem.strip_prefix(p).is_some_and(|n| matches!(n, "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"))) {
+            return Err(format!("bad board name: {name:?}"));
+        }
+    }
     Ok(())
 }
 
@@ -189,12 +198,18 @@ pub fn state_write_in(dir: &Path, text: &str) -> Result<(), String> {
 pub(crate) fn root_path() -> Result<PathBuf, String> {
     let root = match std::env::var_os("TASTENOTE_REFS_DIR") {
         Some(p) if !p.is_empty() => PathBuf::from(p),
-        _ => PathBuf::from(std::env::var_os("HOME").ok_or("HOME is not set")?)
+        _ => home_dir()?
             .join("Assets")
             .join("References"),
     };
     io(fs::create_dir_all(&root))?;
     Ok(root)
+}
+
+pub(crate) fn home_dir() -> Result<PathBuf, String> {
+    let key = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    std::env::var_os(key).filter(|p| !p.is_empty()).map(PathBuf::from)
+        .ok_or_else(|| format!("{key} is not set"))
 }
 
 fn config_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -258,7 +273,12 @@ fn move_to_trash(path: &Path) -> Result<(), String> {
         .map_err(|e| e.localizedDescription().to_string())
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+fn move_to_trash(path: &Path) -> Result<(), String> {
+    trash::delete(path).map_err(|e| e.to_string())
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn move_to_trash(_path: &Path) -> Result<(), String> {
     Err("the Trash is only available on macOS".into())
 }

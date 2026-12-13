@@ -74,7 +74,7 @@ fn read(which: &str) -> Result<Clip, String> {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 fn read(_which: &str) -> Result<Clip, String> {
     Err("pasteboard is macOS only".into())
 }
@@ -103,7 +103,7 @@ pub(crate) fn image_png(which: &str) -> Result<Option<Vec<u8>>, String> {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 pub(crate) fn image_png(_which: &str) -> Result<Option<Vec<u8>>, String> {
     Err("pasteboard is macOS only".into())
 }
@@ -131,8 +131,20 @@ pub fn write_pasteboard_text(text: String) -> Result<(), String> {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 #[tauri::command]
 pub fn write_pasteboard_text(_text: String) -> Result<(), String> {
     Err("pasteboard is macOS only".into())
+}
+
+#[cfg(windows)]
+fn read(which: &str) -> Result<Clip, String> { crate::windows::read_clip(which) }
+
+#[cfg(windows)]
+pub(crate) fn image_png(which: &str) -> Result<Option<Vec<u8>>, String> { crate::windows::image_png(which) }
+
+#[cfg(windows)]
+#[tauri::command]
+pub fn write_pasteboard_text(text: String) -> Result<(), String> {
+    clipboard_win::set_clipboard(clipboard_win::formats::Unicode, text).map_err(|e| e.to_string())
 }

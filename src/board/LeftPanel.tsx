@@ -1,3 +1,4 @@
+import { shortcut } from "../platform";
 import { Fragment, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Icon } from "./icons";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -164,10 +165,10 @@ export function LeftPanel({ boards, openId, onOpenBoard, onNewBoard, onSearch, o
           <Icon name="plus" />
           <span>New board</span>
         </button>
-        <button type="button" className="nav-btn" title="Search (⌘K)" onClick={onSearch}>
+        <button type="button" className="nav-btn" title={shortcut("Search (⌘K)")} onClick={onSearch}>
           <Icon name="search" />
           <span>Search</span>
-          <kbd>⌘K</kbd>
+          <kbd>{shortcut("⌘K")}</kbd>
         </button>
       </div>
       <div className="tree">

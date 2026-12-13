@@ -36,7 +36,8 @@ export async function makeRoot(): Promise<string> {
   await fs.writeFile(join(a, "loop.mp4.md"), '---\nkind: "Video"\nverdict: "dislike"\n---\n');
   await fs.mkdir(join(a, ".thumbs"));
   await fs.writeFile(join(a, ".thumbs", "loop.mp4.png"), "thumb");
-  await fs.symlink("/etc/hosts", join(a, "evil.png"));
+  // Junctions need no Developer Mode/admin rights on Windows and still exercise realpath containment.
+  await fs.symlink(process.platform === "win32" ? tmpdir() : "/etc/hosts", join(a, "evil.png"), process.platform === "win32" ? "junction" : "file");
 
   await fs.writeFile(join(b, "board.json"), "{ not json");
   await fs.writeFile(join(b, "one.png"), "bytes");

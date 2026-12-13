@@ -1,3 +1,4 @@
+import { shortcut } from "../platform";
 import { chromePadding } from "./chromePadding";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useReactFlow, useViewport } from "@xyflow/react";
@@ -87,12 +88,12 @@ export function ZoomChip() {
           label="Zoom"
           onClose={close}
           items={[
-            { label: "Zoom in", hint: "⌘=", onSelect: act.in },
-            { label: "Zoom out", hint: "⌘−", onSelect: act.out },
+            { label: "Zoom in", hint: shortcut("⌘="), onSelect: act.in },
+            { label: "Zoom out", hint: shortcut("⌘−"), onSelect: act.out },
             "sep",
-            { label: "Zoom to 100%", hint: "⌘0", onSelect: act.actual },
-            { label: "Zoom to fit", hint: "⇧1", onSelect: act.fit },
-            { label: "Zoom to selection", hint: "⇧2", onSelect: act.selection, disabled: !getNodes().some((n) => n.selected) },
+            { label: "Zoom to 100%", hint: shortcut("⌘0"), onSelect: act.actual },
+            { label: "Zoom to fit", hint: shortcut("⇧1"), onSelect: act.fit },
+            { label: "Zoom to selection", hint: shortcut("⇧2"), onSelect: act.selection, disabled: !getNodes().some((n) => n.selected) },
           ]}
         />
       )}

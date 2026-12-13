@@ -44,7 +44,10 @@ pub fn inbox_dir() -> Result<PathBuf, String> {
     if let Some(p) = std::env::var_os("TASTENOTE_INBOX").filter(|p| !p.is_empty()) {
         return Ok(PathBuf::from(p));
     }
-    let drive = PathBuf::from(std::env::var_os("HOME").ok_or("HOME is not set")?)
+    #[cfg(windows)]
+    let drive = crate::store::home_dir()?.join("iCloudDrive");
+    #[cfg(not(windows))]
+    let drive = crate::store::home_dir()?
         .join("Library")
         .join("Mobile Documents")
         .join("com~apple~CloudDocs");
@@ -90,8 +93,10 @@ fn placeholder_target(file: &str) -> &str {
 }
 
 /// macOS 14부터 iCloud Drive는 내려받지 않은 파일을 제 이름 그대로 두고 `SF_DATALESS` 플래그만 단다.
+#[cfg(any(target_os = "macos", test))]
 const SF_DATALESS: u32 = 0x4000_0000;
 
+#[cfg(any(target_os = "macos", test))]
 fn flags_dataless(flags: u32) -> bool {
     flags & SF_DATALESS != 0
 }

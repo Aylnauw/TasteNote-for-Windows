@@ -35,11 +35,12 @@ function bigNoisyPng(path: string) {
   }
   const bmp = join(dir, "big.bmp");
   fs.writeFileSync(bmp, Buffer.concat([header, pix]));
-  execFileSync("sips", ["-s", "format", "png", bmp, "--out", path], { stdio: "ignore" });
+  if (process.platform === "win32") fs.copyFileSync(bmp, path);
+  else execFileSync("sips", ["-s", "format", "png", bmp, "--out", path], { stdio: "ignore" });
 }
 
-describe.skipIf(process.platform !== "darwin")("previewJpeg (needs macOS sips)", () => {
-  it("shrinks a 4000x3000 PNG to a JPEG <= 768px and <= 300KB without leftovers", async () => {
+describe.skipIf(!["darwin","win32"].includes(process.platform))("previewJpeg (native image conversion)", () => {
+  it("shrinks a 4000x3000 image to a JPEG <= 768px and <= 300KB without leftovers", async () => {
     const src = join(dir, "big.png");
     bigNoisyPng(src);
     const before = leftovers().length;
@@ -49,9 +50,7 @@ describe.skipIf(process.platform !== "darwin")("previewJpeg (needs macOS sips)",
     expect([...buf!.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
     const out = join(dir, "check.jpg");
     fs.writeFileSync(out, buf!);
-    const info = execFileSync("sips", ["-g", "pixelWidth", "-g", "pixelHeight", out]).toString();
-    const w = Number(/pixelWidth: (\d+)/.exec(info)![1]);
-    const h = Number(/pixelHeight: (\d+)/.exec(info)![1]);
+    const [w, h] = jpegSize(buf!);
     expect(Math.max(w, h)).toBeLessThanOrEqual(768);
     expect(leftovers().length).toBe(before);
     console.log(`image: ${w}x${h}, ${buf!.length} bytes`);
@@ -73,3 +72,14 @@ describe.skipIf(process.platform !== "darwin")("previewJpeg (needs macOS sips)",
     expect(leftovers().length).toBe(before);
   });
 });
+
+function jpegSize(buf: Buffer): [number, number] {
+  let i = 2;
+  while (i < buf.length) {
+    if (buf[i++] !== 0xff) throw new Error("invalid JPEG marker");
+    const marker = buf[i++];
+    if (marker === 0xc0 || marker === 0xc2) return [buf.readUInt16BE(i + 5), buf.readUInt16BE(i + 3)];
+    i += buf.readUInt16BE(i);
+  }
+  throw new Error("JPEG has no size");
+}

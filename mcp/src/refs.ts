@@ -38,7 +38,7 @@ export type Board = {
 type TasteEntry = { board: string; file: string; reason: string | null };
 
 export function rootDir(): string {
-  return process.env.TASTENOTE_ROOT || join(homedir(), "Assets", "References");
+  return process.env.TASTENOTE_REFS_DIR || process.env.TASTENOTE_ROOT || join(homedir(), "Assets", "References");
 }
 
 /** One path segment: no separators, no "..", not empty, not hidden. */
@@ -224,12 +224,16 @@ async function loadBoard(root: string, name: string): Promise<Board> {
   }
 
   const cards: Card[] = [];
+  // Read independent Markdown sidecars together; serial filesystem round trips are especially
+  // expensive on Windows. Each read still resolves and checks containment before opening.
+  const mediaFiles = [...new Set(nodes.filter((n) => n.type === "media" && plainName(n.file)).map((n) => n.file as string))];
+  const markdown = new Map(await Promise.all(mediaFiles.map(async (file) => [file, await readMd(root, dir, file)] as const)));
   const seen = new Set<string>();
   const memos: Board["memos"] = [];
   for (const n of nodes) {
     if (n.type === "media" && plainName(n.file) && !seen.has(n.file)) {
       seen.add(n.file);
-      cards.push(makeCard(path, n.file, await readMd(root, dir, n.file), frameOf(n), links.get(n.file) ?? [], cardMemos.get(n.file) ?? []));
+      cards.push(makeCard(path, n.file, markdown.get(n.file) ?? null, frameOf(n), links.get(n.file) ?? [], cardMemos.get(n.file) ?? []));
     } else if (n.type === "memo") {
       memos.push({ text: isObj(n.data) && typeof n.data.text === "string" ? n.data.text : "", frame: frameOf(n), links: memoLinks.get(memos.length) ?? [] });
     }
@@ -242,13 +246,13 @@ const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export async function listBoards() {
   const root = await realRoot();
   const out: { name: string; cards: number; liked: number; disliked: number; withoutReason: number; warning?: string }[] = [];
-  for (const name of await boardNames(root)) {
+  await Promise.all((await boardNames(root)).map(async (name, index) => {
     let b: Board;
     try {
       b = await loadBoard(root, name);
     } catch (e) {
-      out.push({ name, cards: 0, liked: 0, disliked: 0, withoutReason: 0, warning: `보드를 읽을 수 없어요: ${reason(e)}` });
-      continue;
+      out[index] = { name, cards: 0, liked: 0, disliked: 0, withoutReason: 0, warning: `보드를 읽을 수 없어요: ${reason(e)}` };
+      return;
     }
     const decided = b.cards.filter((c) => c.verdict !== null);
     const item: (typeof out)[number] = {
@@ -259,8 +263,8 @@ export async function listBoards() {
       withoutReason: b.cards.filter(needsReason).length,
     };
     if (b.warning) item.warning = b.warning;
-    out.push(item);
-  }
+    out[index] = item;
+  }));
   return out;
 }
 

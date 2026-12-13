@@ -235,7 +235,7 @@ export function useIngest(opts: Opts): { notice: string | null; show(text: strin
       if (!isTauri() || !ref.current.fs) return;
       // Holding Cmd+V would paste once per auto-repeat.
       if (e.repeat) return;
-      if (e.key.toLowerCase() !== "v" || !e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (e.key.toLowerCase() !== "v" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
       if (typing(document.activeElement)) return;
       e.preventDefault();
       void placeFrom("general", pasteAt(), (read) => (fs, board) => pasteToIncoming(read, fs, board)).catch((err) => console.error("paste failed:", err));

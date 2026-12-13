@@ -1,11 +1,14 @@
+#[cfg(windows)]
+mod windows;
 mod inbox;
 mod mcp;
 mod ingest;
 mod pasteboard;
 mod store;
 
+#[cfg(target_os = "macos")]
 use tauri::menu::{AboutMetadata, Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
-use tauri::{AppHandle, LogicalPosition, Manager, RunEvent, Runtime, TitleBarStyle, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, RunEvent, Runtime, WebviewUrl, WebviewWindowBuilder};
 
 /// 화면을 tauri://localhost 대신 이 포트의 http://localhost에서 띄운다 (YouTube 임베드 오류 153 회피).
 const LOCALHOST_PORT: u16 = 14523;
@@ -15,6 +18,7 @@ const QUIT_ID: &str = "quit";
 /// 기본 메뉴와 같되 Quit만 우리 항목이다. 기본 Quit(terminate:)은 창 닫기 이벤트 없이 앱을 끝내서
 /// 마지막 0.5초 안의 수정을 잃는다. 우리 Quit은 창을 닫고, 창의 onCloseRequested가 저장을 끝낸 뒤 닫는다.
 /// Edit 메뉴(실행 취소·잘라내기·복사·붙여넣기·전체 선택)는 입력칸의 단축키가 이 메뉴를 거치므로 그대로 둔다.
+#[cfg(target_os = "macos")]
 fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let name = app.package_info().name.clone();
     let about = AboutMetadata {
@@ -72,8 +76,10 @@ fn close_main_or_exit<R: Runtime>(app: &AppHandle<R>) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .menu(app_menu)
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(app_menu);
+    builder
         .on_menu_event(|app, event| {
             if event.id() == QUIT_ID {
                 close_main_or_exit(app);
@@ -105,19 +111,24 @@ pub fn run() {
             inbox::inbox_take,
         ])
         .setup(|app| {
+            // Include the configured root too (e.g. a synced drive selected through the environment).
+            app.asset_protocol_scope().allow_directory(store::root_path().map_err(std::io::Error::other)?, true)?;
             // dev는 Vite 서버(devUrl)를 그대로 쓰고, 배포 빌드만 localhost 플러그인으로 띄운다.
             let url = if cfg!(dev) {
                 WebviewUrl::App("index.html".into())
             } else {
                 WebviewUrl::External(format!("http://localhost:{LOCALHOST_PORT}").parse()?)
             };
-            WebviewWindowBuilder::new(app, MAIN, url)
+            let window = WebviewWindowBuilder::new(app, MAIN, url)
                 .title("Tastenote")
                 .inner_size(1440.0, 900.0)
-                .min_inner_size(1280.0, 800.0)
-                .title_bar_style(TitleBarStyle::Overlay)
+                .min_inner_size(1280.0, 800.0);
+            #[cfg(target_os = "macos")]
+            let window = window
+                .title_bar_style(tauri::TitleBarStyle::Overlay)
                 .hidden_title(true)
-                .traffic_light_position(LogicalPosition::new(16.0, 17.0))
+                .traffic_light_position(tauri::LogicalPosition::new(16.0, 17.0));
+            window
                 // Tauri 드롭 처리기는 모든 드롭을 가로채 브라우저의 URL·이미지 드롭이 페이지에 닿지 않는다. 끄고 대지를 직접 읽는다.
                 .disable_drag_drop_handler()
                 .build()?;

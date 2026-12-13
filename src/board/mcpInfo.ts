@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { isWindows } from "../platform";
 
 /** Where the bundled MCP server and node are. null: not found. */
 export type McpInfo = { server: string | null; node: string | null };
@@ -13,7 +14,9 @@ const PLACEHOLDER = "/path/to/tastenote/mcp/dist/tastenote-mcp.js";
  * Quote a path for zsh/bash. Double quotes keep it readable; a path with a character that double quotes
  * would expand or end (`"`, `$`, backtick, backslash) goes in single quotes, with `'` written as `'\''`.
  */
-export function shellQuote(s: string): string {
+export function shellQuote(s: string, windows = isWindows): string {
+  // The Windows dialog supplies a PowerShell command; single quotes prevent interpolation.
+  if (windows) return `'${s.replace(/'/g, "''")}'`;
   if (!/["$`\\]/.test(s)) return `"${s}"`;
   return `'${s.replace(/'/g, `'\\''`)}'`;
 }
