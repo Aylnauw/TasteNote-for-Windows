@@ -29,6 +29,11 @@ function reload(nodes: BoardNode[], edges: Edge[], urls: Record<string, string> 
 }
 
 describe("toFiles / fromFiles", () => {
+  it("preserves a comment's entered nickname when reopening a board", () => {
+    const node: BoardNode = { id: "comment-nick", type: "comment", position: { x: 12, y: 34 }, data: { author: "나우", text: "좋아요" } };
+    const out = reload([node], []);
+    expect(out.nodes.find((n) => n.id === node.id)?.data).toEqual({ author: "나우", text: "좋아요" });
+  });
   it("roundtrips the demo board", () => {
     const urls: Record<string, string> = {};
     for (const n of demoNodes) {

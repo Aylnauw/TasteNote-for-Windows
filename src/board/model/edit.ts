@@ -118,7 +118,7 @@ export function editEnd(fresh: boolean, text: string, look?: string): "remove" |
 }
 
 /** Adds an empty, selected comment whose pin's top-left is `at`. Pinned to `onNodeId` (never a comment) it moves with that node. */
-export function makeComment(at: XYPosition, nodes: BoardNode[], onNodeId: string | null, author = "Aylyn"): BoardNode[] {
+export function makeComment(at: XYPosition, nodes: BoardNode[], onNodeId: string | null, author = ""): BoardNode[] {
   const host = onNodeId ? nodes.find((n) => n.id === onNodeId && n.type !== "comment") : undefined;
   const origin = host ? nodeRect(nodes, host.id) : { x: 0, y: 0 };
   const comment: BoardNode = {

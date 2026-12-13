@@ -158,7 +158,7 @@ describe("makeComment", () => {
     const c = added(out);
     expect(c.parentId).toBe("vid");
     expect(c.selected).toBe(true);
-    expect(c.data).toEqual({ author: "Aylyn", text: "", fresh: true });
+    expect(c.data).toEqual({ author: "", text: "", fresh: true });
     const r = nodeRect(out, c.id);
     expect({ x: r.x, y: r.y }).toEqual(at);
     expect(out.findIndex((n) => n.id === "vid")).toBeLessThan(out.findIndex((n) => n.id === c.id));

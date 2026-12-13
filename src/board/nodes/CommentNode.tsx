@@ -4,7 +4,8 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from
 import { type Node, type NodeProps, useInternalNode, useReactFlow, useViewportStore } from "@xyflow/react";
 import { bubbleFlips } from "../model/overlay";
 import type { BoardNode, CommentData } from "../types";
-import { clearFresh, editEnd, updateData } from "../model/edit";
+import { clearFresh, updateData } from "../model/edit";
+import { finishComment } from "../model/comment";
 
 const PIN = 28; // .comment .pin width
 const GAP = 6; // .comment flex gap
@@ -17,10 +18,12 @@ export function CommentNode({ id, data, selected }: NodeProps<Node<CommentData, 
 
   // React Flow focuses the clicked node after our mount; take focus back on the next tick.
   const area = useRef<HTMLTextAreaElement>(null);
+  const nickname = useRef<HTMLInputElement>(null);
+  const [nameError, setNameError] = useState(false);
   useEffect(() => {
     if (!editing) return;
     const t = setTimeout(() => {
-      const a = area.current;
+      const a = data.fresh ? nickname.current : area.current;
       if (!a) return;
       a.focus();
       a.setSelectionRange(a.value.length, a.value.length);
@@ -50,19 +53,21 @@ export function CommentNode({ id, data, selected }: NodeProps<Node<CommentData, 
   // Esc on a comment that was never posted throws the draft away (clicking away still posts it, so nothing is lost by accident).
   const discard = useRef(false);
   // Esc on a posted comment puts back the text it had when editing began (user, 2026-12-11).
-  const before = useRef<string | null>(null);
-  useEffect(() => { before.current = editing ? data.text : null; }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
+  const before = useRef<Pick<CommentData, "author" | "text"> | null>(null);
+  useEffect(() => {
+    before.current = editing ? { author: data.author, text: data.text } : null;
+    setNameError(false);
+  }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
   const finish = () => {
-    setEditing(false);
-    const cancel = discard.current;
-    const drop = cancel && data.fresh === true;
+    const result = finishComment(data, discard.current, before.current);
     discard.current = false;
-    if (cancel && !drop && before.current !== null && before.current !== data.text) {
-      const text = before.current;
-      setNodes((ns) => updateData<CommentData>(ns, id, { text }));
+    if (result.type === "nickname-required") {
+      setNameError(true);
+      nickname.current?.focus();
       return;
     }
-    if (drop || editEnd(data.fresh === true, data.text) === "remove") {
+    setEditing(false);
+    if (result.type === "remove") {
       // A cancelled comment hands selection and focus back to the card it was on, never to a neighbour.
       const host = getNode(id)?.parentId;
       void deleteElements({ nodes: [{ id }] }).then(() => {
@@ -78,7 +83,7 @@ export function CommentNode({ id, data, selected }: NodeProps<Node<CommentData, 
       });
       return;
     }
-    if (data.fresh) setNodes((ns) => clearFresh(ns, id));
+    setNodes((ns) => clearFresh(updateData<CommentData>(ns, id, result.content), id));
   };
 
   return (
@@ -87,9 +92,38 @@ export function CommentNode({ id, data, selected }: NodeProps<Node<CommentData, 
       style={flip ? ({ "--bw": `${bubbleSize.w}px`, "--bh": `${bubbleSize.h}px` } as CSSProperties) : undefined}
       onDoubleClick={() => setEditing(true)}
     >
-      <span className="pin">{data.author.slice(0, 1)}</span>
-      <div className="bubble" ref={bubble}>
-        <b>{data.author}</b>
+      <span className="pin">{data.author.trim().slice(0, 1) || "?"}</span>
+      <div className="bubble" ref={bubble} onBlur={(e) => {
+        if (editing && !e.currentTarget.contains(e.relatedTarget)) finish();
+      }}>
+        {editing ? (
+          <>
+            <label className="comment-nickname-label" htmlFor={`nickname-${id}`}>Nickname</label>
+            <input
+              id={`nickname-${id}`}
+              ref={nickname}
+              className="comment-nickname nodrag nowheel"
+              placeholder="Your nickname"
+              maxLength={40}
+              required
+              aria-invalid={nameError}
+              aria-describedby={nameError ? `nickname-error-${id}` : undefined}
+              value={data.author}
+              onChange={(e) => {
+                setNameError(false);
+                const author = e.target.value;
+                setNodes((ns) => updateData<CommentData>(ns, id, { author }));
+              }}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (isComposingKey({ isComposing: e.nativeEvent.isComposing, keyCode: e.nativeEvent.keyCode })) return;
+                if (e.key === "Enter") { e.preventDefault(); area.current?.focus(); }
+                if (e.key === "Escape") { discard.current = true; e.currentTarget.blur(); }
+              }}
+            />
+            {nameError && <small className="comment-error" role="alert" id={`nickname-error-${id}`}>Enter a nickname to post.</small>}
+          </>
+        ) : <b>{data.author}</b>}
         {editing ? (
           <textarea
             className="comment-edit nodrag nowheel"
@@ -102,7 +136,6 @@ export function CommentNode({ id, data, selected }: NodeProps<Node<CommentData, 
               const text = e.target.value;
               setNodes((ns) => updateData<CommentData>(ns, id, { text }));
             }}
-            onBlur={finish}
             onKeyDown={(e) => {
               e.stopPropagation();
               if (e.key === "Escape") { discard.current = true; e.currentTarget.blur(); }
