@@ -1,7 +1,5 @@
 # TasteNote for Windows
 
-Windows port of [Aylnauw/Tastenote](https://github.com/Aylnauw/Tastenote), preserving the original MIT license and Git history.
-
 A macOS and Windows app for collecting motion-design references on an infinite canvas. You mark each reference with a like or a dislike and a one-line reason. Claude can then read the boards through a local MCP server.
 
 - **Cards:** videos (with frame scrubbing), images, PSD and AI files (previewed through Quick Look on macOS or Explorer thumbnail providers on Windows), links, sticky notes, text, shapes, pen strokes, emoji and comments, joined with arrows and grouped in frames.
